@@ -1,22 +1,50 @@
-DAYORA AS A PHONE APP
+# Dayora backend (Flask + SQL database)
 
-Your tasks are saved on each device separately. The phone app starts empty.
+## Run it on your computer
+```
+cd dayora-backend
+pip install -r requirements.txt
+python app.py
+```
+Open http://localhost:5000. The server serves the Dayora app and the API together.
+The database file `dayora.db` (SQLite) is created automatically on first run.
 
-A) Install on your phone (about 5 minutes, free)
-1. Unzip this folder on your computer.
-2. Go to https://app.netlify.com/drop and drag the whole "dayora-app" folder onto the page.
-   (GitHub Pages also works: upload these files to a repository and turn on Pages.)
-3. Open the link it gives you on your phone.
-   Android (Chrome): menu ⋮ > "Install app" or "Add to Home screen".
-   iPhone (Safari): Share > "Add to Home Screen".
-4. Dayora now opens from its own icon, full screen, and works offline.
-   Turn on alerts in Settings to get task reminders.
+## Database tables
+| Table | What it stores |
+|---|---|
+| users | email, name, hashed password, work day start/end |
+| tasks | one-off tasks: title, length, priority, due date, fixed start, picked day, done |
+| repeats | repeating tasks: title, length, priority, usual time, reminder, weekdays |
+| repeat_days | per date: repeating task done, skipped, or moved to a picked time |
 
-B) Get an Android .apk file (optional)
-1. Do step A first so you have the https link.
-2. Open https://www.pwabuilder.com, paste your link, choose Package for stores > Android.
-3. Download the package. The .apk inside installs directly on your phone
-   (allow "Install unknown apps"), and the .aab file is for the Google Play Store.
+## API (all under /api, JSON)
+Send `Authorization: Bearer <token>` on every call except register, login and health.
 
-Files: index.html (the app), manifest.webmanifest (name, icon, colours),
-sw.js (offline support and reminders), icon.svg / icon-192.png / icon-512.png.
+| Method | Path | Does |
+|---|---|---|
+| POST | /auth/register | `{name,email,password}` → `{token,user}` |
+| POST | /auth/login | `{email,password}` → `{token,user}` |
+| GET / PATCH / DELETE | /me | read profile; change `name`, `start`, `end`; delete account |
+| POST | /me/password | `{password}` |
+| GET / PUT | /data | whole planner state (what the app syncs) |
+| GET / POST | /tasks | list (`?done=true`, `?due=YYYY-MM-DD`) / create |
+| PATCH / DELETE | /tasks/<id> | update / delete a task |
+| GET / POST | /repeats | list / create repeating tasks |
+| DELETE | /repeats/<id> | delete a repeating task and its history |
+| GET | /stats | totals and minutes finished per day |
+| GET | /health | server check |
+
+## Putting it online (so the phone app can use it)
+1. Push this folder to GitHub.
+2. On Render.com: New > Web Service > pick the repo.
+   Build: `pip install -r requirements.txt`  Start: `gunicorn app:app`
+3. Add environment variables: `SECRET_KEY` (long random text) and `DATABASE_URL`
+   (a free Render PostgreSQL URL; also add `psycopg2-binary` to requirements.txt).
+   SQLite works for testing, but free hosts erase its file when they restart.
+4. Open the Render link on your phone and "Add to Home Screen". Because the server serves the app,
+   nothing else needs changing. If you host the app somewhere else, set `API_BASE` near the top of
+   the script in `static/index.html` to your server address.
+
+## Keep it safe
+- Always set your own `SECRET_KEY` when it is online.
+- Set `CORS_ORIGINS` to your app's address instead of `*` once you know it.
